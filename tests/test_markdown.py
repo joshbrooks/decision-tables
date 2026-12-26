@@ -3,7 +3,7 @@
 from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
-from enum import Enum
+from enum import Enum, StrEnum
 from typing import Annotated, Any
 
 import pytest
@@ -121,6 +121,59 @@ def test_outputs_of_different_kinds_share_one_column(other: object):
     assert header.endswith("| Day? | Answer |")
     assert "Delivery(charge=" in first
     assert header.count("|") == first.count("|") == second.count("|")
+
+
+class Status(StrEnum):
+    NOT_APPLICABLE = "not_applicable"
+
+    @property
+    def label(self) -> str:
+        return "Does not apply"
+
+
+class Words:
+    """Text that is worked out when it is printed, as translations often are."""
+
+    def __str__(self) -> str:
+        return "Heavy"
+
+
+class Size(Enum):
+    HEAVY = 1
+
+    @property
+    def label(self) -> Words:
+        return Words()
+
+
+class Part(StrEnum):
+    label = "the label"
+    BOX = "the box"
+
+
+@pytest.mark.parametrize(
+    ("member", "text"),
+    [(Status.NOT_APPLICABLE, "Does not apply"), (Size.HEAVY, "Heavy"), (Part.BOX, "the box")],
+)
+def test_a_label_on_an_enum_is_shown_instead_of_its_value(member: Enum, text: str):
+    assert _last_row({}, member)[-1] == f"{text} |"
+
+
+def test_a_label_is_shown_for_a_question_too():
+    @dataclass(frozen=True)
+    class Form:
+        status: Annotated[Status, Question("Status?")]
+
+    table = DecisionTable("T", Form, (Rule({"status": Status.NOT_APPLICABLE}, 1),))
+    assert "| 1 | Does not apply | 1 |" in to_markdown(table)
+
+
+def test_a_note_goes_under_the_table_on_one_line():
+    rules = (Rule({}, "yes"),)
+    table = DecisionTable("T", Everything, rules, note="Rounded\nfirst.")
+    without = DecisionTable("T", Everything, rules, note=" ")
+    assert to_markdown(table) == to_markdown(without) + "\nRounded first.\n"
+    assert to_markdown(without).endswith("| yes |\n")
 
 
 def test_a_title_stays_on_one_line():

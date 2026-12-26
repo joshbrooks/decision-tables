@@ -6,7 +6,12 @@ A decision table lists the questions a rule asks, and the answer for each combin
 lets you write one in Python, finds its gaps and overlaps, and checks it against the function that
 does the work. The layout and words come from DMN, the standard for decision tables.
 
-It needs Python 3.13 or newer and has no dependencies. It is not on PyPI yet.
+It needs Python 3.13 or newer and has no dependencies. It is not on PyPI yet, so install it from
+GitHub:
+
+```sh
+uv add git+https://github.com/joshbrooks/decision-tables
+```
 
 ## An example
 

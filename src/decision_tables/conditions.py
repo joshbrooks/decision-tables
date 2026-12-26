@@ -99,7 +99,7 @@ def words(condition: Condition) -> str:
         case bool():
             return "Yes" if condition else "No"
         case Enum():
-            return condition.value if isinstance(condition.value, str) else condition.name
+            return _enum_words(condition)
         case OneOf(options):
             return " or ".join(words(option) for option in options)
         case Range(None, None):
@@ -116,6 +116,15 @@ def words(condition: Condition) -> str:
             )
         case _:
             return str(condition)
+
+
+def _enum_words(member: Enum) -> str:
+    """The member's ``label`` if it has one, then its value if that is text, then its name."""
+    label = getattr(member, "label", None)
+    # An Enum here is another member that happens to be called "label".
+    if label is not None and not isinstance(label, Enum):
+        return str(label)
+    return member.value if isinstance(member.value, str) else member.name
 
 
 def _is_before(first: Limit, second: Limit) -> bool:

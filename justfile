@@ -7,6 +7,7 @@ lint:
 
 types:
     uv run pyright
+    uv run mypy
 
 test *args:
     uv run pytest --cov {{args}}

@@ -91,14 +91,73 @@ It fails when the table has a gap or an overlap, and when the function gives ano
 
 - **The rules are a list of exceptions, checked in order.** Pass
   `hit_policy=HitPolicy.FIRST`, and the first matching rule from the top decides.
-- **Two amounts are compared with each other.** A rule can only compare an answer with a fixed value.
-  Make the comparison a question of its own, such as "Is it over the budget?", and work it out where
-  you find the facts.
+- **Two amounts are compared with each other.** Ask for the difference: see
+  [below](#comparing-two-amounts).
+- **The function rounds or tidies an answer first.** Say so in the table's `note`, which is printed
+  under it.
+- **An answer is a code, such as `not_applicable`.** Give the enum a `label` property, and the table
+  shows that instead. The choices in Django's `TextChoices` already have one.
 - **There are several results.** See the next section.
 - **The same question is in several tables.** Name it once:
   `type IsMember = Annotated[bool, Question("Is the customer a member?")]`.
 - **The table grows very large.** Every combination is tried, so ten yes-or-no questions make 1,024
   cases. A table that size is hard to read too: split it.
+
+## Comparing two amounts
+
+A rule can only compare an answer with a fixed value, so it cannot say "the price is more than the
+budget". Ask what would be left instead, and compare that with 0:
+
+```python
+from decimal import Decimal
+from enum import Enum
+
+
+class Purchase(Enum):
+    BUY = "buy"
+    ASK = "ask_first"
+
+    @property
+    def label(self) -> str:
+        return {"buy": "Buy it", "ask_first": "Ask the head librarian"}[self.value]
+
+
+@dataclass(frozen=True)
+class NewBook:
+    left: Annotated[Decimal, Question("How much of the budget is left after this book?")]
+
+
+def decide_purchase(book: NewBook) -> Purchase:
+    return Purchase.BUY if book.left >= 0 else Purchase.ASK
+
+
+PURCHASE = DecisionTable(
+    title="May we buy this book?",
+    case=NewBook,
+    rules=(
+        Rule({"left": at_least(0)}, Purchase.BUY),
+        Rule({"left": less_than(0)}, Purchase.ASK),
+    ),
+    note="The price includes delivery.",
+)
+
+assert_describes(PURCHASE, decide_purchase)
+print(to_markdown(PURCHASE))
+```
+
+**May we buy this book?**
+
+| U | How much of the budget is left after this book? | Answer |
+| --- | --- | --- |
+| 1 | at least 0 | Buy it |
+| 2 | less than 0 | Ask the head librarian |
+
+The price includes delivery.
+
+A yes-or-no question, "Is it over the budget?", also works, but it hides the comparison from the
+test. With the amount left, the test tries a cent on each side of 0, so it notices a function that
+lets a book go slightly over. The subtraction itself happens where you find the facts, and needs a
+test there.
 
 ## Several results from one rule
 

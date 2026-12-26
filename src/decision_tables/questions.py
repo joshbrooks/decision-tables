@@ -230,7 +230,7 @@ def _choices(where: str, kind: Any) -> tuple[Value, ...]:
         return (True, False)
     if get_origin(kind) is Literal:
         return get_args(kind)
-    if isinstance(kind, EnumType) and not issubclass(kind, Flag) and len(kind) > 0:
+    if isinstance(kind, EnumType) and not issubclass(kind, Flag) and kind.__members__:
         return tuple(cast(type[Enum], kind))
     advice = _INSTEAD.get(kind, "bool, an Enum, a Literal, int, Decimal or date")
     raise TypeError(f"{where} cannot be {getattr(kind, '__name__', kind)}: use {advice}")

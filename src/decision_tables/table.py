@@ -36,13 +36,15 @@ class DecisionTable[Case, Output]:
     """Rules that turn a case into an output.
 
     ``case`` is a dataclass whose fields each carry a ``Question``. A rule that names an unknown
-    field, or has a condition no answer can meet, is refused when the table is made.
+    field, or has a condition no answer can meet, is refused when the table is made. ``note`` is
+    for the reader: what the table cannot show, such as rounding done beforehand.
     """
 
     title: str
     case: type[Case]
     rules: tuple[Rule[Output], ...]
     hit_policy: HitPolicy = HitPolicy.UNIQUE
+    note: str = ""
 
     def __post_init__(self) -> None:
         HitPolicy(self.hit_policy)  # raises for anything else
@@ -56,7 +58,8 @@ class DecisionTable[Case, Output]:
 
     @property
     def columns(self) -> tuple[Column, ...]:
-        return read_columns(self.case)
+        case: type[object] = self.case
+        return read_columns(case)
 
     def decide(self, case: Case) -> Output:
         """The output for one case.

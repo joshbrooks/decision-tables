@@ -15,7 +15,7 @@ def to_markdown[Case, Output](table: DecisionTable[Case, Output]) -> str:
 
     The first column holds the hit policy's letter and the rule numbers, and "-" means the question
     does not matter to that rule. If every output is the same dataclass, each of its fields gets a
-    column.
+    column. An enum member with a ``label`` is shown by it. The table's note goes underneath.
     """
     outputs = _output_columns([rule.then for rule in table.rules])
     header = [str(table.hit_policy), *(column.question for column in table.columns)]
@@ -29,7 +29,8 @@ def to_markdown[Case, Output](table: DecisionTable[Case, Output]) -> str:
         for number, rule in enumerate(table.rules, start=1)
     ]
     lines = [_line(header), _line(["---"] * len(header)), *map(_line, rows)]
-    return f"**{_one_line(table.title)}**\n\n" + "\n".join(lines) + "\n"
+    note = f"\n{_one_line(table.note)}\n" if table.note.strip() else ""
+    return f"**{_one_line(table.title)}**\n\n" + "\n".join(lines) + "\n" + note
 
 
 def _output_columns(outputs: list[Any]) -> list[tuple[str, list[str]]]:
