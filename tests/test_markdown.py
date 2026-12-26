@@ -151,9 +151,21 @@ class Part(StrEnum):
     BOX = "the box"
 
 
+class Speed(StrEnum):
+    FAST = "fast"
+
+    def label(self) -> str:
+        return "Not a property"
+
+
 @pytest.mark.parametrize(
     ("member", "text"),
-    [(Status.NOT_APPLICABLE, "Does not apply"), (Size.HEAVY, "Heavy"), (Part.BOX, "the box")],
+    [
+        (Status.NOT_APPLICABLE, "Does not apply"),
+        (Size.HEAVY, "Heavy"),
+        (Part.BOX, "the box"),
+        (Speed.FAST, "fast"),
+    ],
 )
 def test_a_label_on_an_enum_is_shown_instead_of_its_value(member: Enum, text: str):
     assert _last_row({}, member)[-1] == f"{text} |"

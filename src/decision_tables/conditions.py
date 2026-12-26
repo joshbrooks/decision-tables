@@ -121,8 +121,8 @@ def words(condition: Condition) -> str:
 def _enum_words(member: Enum) -> str:
     """The member's ``label`` if it has one, then its value if that is text, then its name."""
     label = getattr(member, "label", None)
-    # An Enum here is another member that happens to be called "label".
-    if label is not None and not isinstance(label, Enum):
+    # An Enum here is another member that happens to be called "label", and a method is not text.
+    if label is not None and not isinstance(label, Enum) and not callable(label):
         return str(label)
     return member.value if isinstance(member.value, str) else member.name
 
