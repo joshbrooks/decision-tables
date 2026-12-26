@@ -1,138 +1,97 @@
-"""A decision table: inputs across the top, one rule per row, an output for each rule.
+"""A decision table: a question for each column, and a rule with its output for each row."""
 
-Every input lists all the values it can take, so a table can be checked completely: each
-combination of values is a case, and there are finitely many.
-"""
-
-from collections.abc import Callable, Hashable, Iterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
-from itertools import product
 
-#: One value for every input, by input name.
-type Case = Mapping[str, Hashable]
+from decision_tables.conditions import Condition, Range, is_met, words
+from decision_tables.questions import Column, each_part, read_columns
 
 
 class HitPolicy(StrEnum):
-    """What happens when several rules match, named as in DMN."""
+    """What happens when several rules match, with the letters DMN uses."""
 
-    UNIQUE = "U"  # at most one rule may match
+    UNIQUE = "U"  # only one rule may match
     FIRST = "F"  # the first matching rule, from the top, decides
 
 
 class NoRuleMatches(LookupError):
-    """The table has no answer for a case."""
+    """The table has no answer for this case."""
 
 
 class SeveralRulesMatch(LookupError):
-    """A table with the UNIQUE hit policy has several answers for a case."""
-
-
-@dataclass(frozen=True, slots=True)
-class Input:
-    """One column: a question, and every value its answer can take."""
-
-    name: str
-    question: str
-    values: tuple[Hashable, ...] = (True, False)
+    """The table has several answers for this case, and its hit policy allows only one."""
 
 
 @dataclass(frozen=True, slots=True)
 class Rule[Output]:
-    """One row. An input missing from ``when`` does not matter to this rule."""
+    """One row. ``when`` maps field names to conditions; a field left out does not matter."""
 
-    when: Case
+    when: Mapping[str, Condition]
     then: Output
 
 
-class ProblemKind(StrEnum):
-    GAP = "gap"  # no rule matches the case
-    OVERLAP = "overlap"  # several rules match the case, and the hit policy is UNIQUE
-    UNREACHABLE = "unreachable"  # the rule never decides any case
-
-
 @dataclass(frozen=True, slots=True)
-class Problem:
-    """``rules`` are row numbers, counted from 1. ``case`` is None for an unreachable rule."""
+class DecisionTable[Case, Output]:
+    """Rules that turn a case into an output.
 
-    kind: ProblemKind
-    rules: tuple[int, ...]
-    case: Case | None
+    ``case`` is a dataclass whose fields each carry a ``Question``. A rule that names an unknown
+    field, or has a condition no answer can meet, is refused when the table is made.
+    """
 
-
-@dataclass(frozen=True, slots=True)
-class Disagreement[Output]:
-    """A case where the table and the function it describes give different answers."""
-
-    case: Case
-    table: Output
-    function: Output
-
-
-@dataclass(frozen=True, slots=True)
-class DecisionTable[Output]:
     title: str
-    inputs: tuple[Input, ...]
+    case: type[Case]
     rules: tuple[Rule[Output], ...]
     hit_policy: HitPolicy = HitPolicy.UNIQUE
 
     def __post_init__(self) -> None:
-        allowed = {column.name: column.values for column in self.inputs}
-        if len(allowed) != len(self.inputs):
-            raise ValueError(f"{self.title!r}: two inputs have the same name")
+        HitPolicy(self.hit_policy)  # raises for anything else
+        columns = {column.name: column for column in self.columns}
         for number, rule in enumerate(self.rules, start=1):
-            for name, value in rule.when.items():
-                if name not in allowed:
-                    raise ValueError(f"{self.title!r}: rule {number} uses unknown input {name!r}")
-                if value not in allowed[name]:
-                    raise ValueError(f"{self.title!r}: rule {number}: {name} is never {value!r}")
+            for name, condition in rule.when.items():
+                where = f"{self.title!r}, rule {number}"
+                if name not in columns:
+                    raise ValueError(f"{where}: {self.case.__name__} has no field {name!r}")
+                _check_can_be_met(where, columns[name], condition)
 
-    def decide(self, **case: Hashable) -> Output:
-        """The output for one case, which must give every input a value it can take."""
-        if case.keys() != {column.name for column in self.inputs}:
-            raise TypeError(f"{self.title!r} needs {[column.name for column in self.inputs]}")
-        for column in self.inputs:
-            if case[column.name] not in column.values:
-                raise ValueError(f"{self.title!r}: {column.name} is never {case[column.name]!r}")
-        matching = self._matching(case)
+    @property
+    def columns(self) -> tuple[Column, ...]:
+        return read_columns(self.case)
+
+    def decide(self, case: Case) -> Output:
+        """The output for one case.
+
+        Raises ``NoRuleMatches`` or ``SeveralRulesMatch`` when the table is not complete, and
+        ``ValueError`` when an answer in the case is one its question does not allow.
+        """
+        return self.rules[self.deciding_rule(case) - 1].then
+
+    def deciding_rule(self, case: Case) -> int:
+        """The number of the rule that decides, counted from 1. Raises as ``decide`` does."""
+        for column in self.columns:
+            value = getattr(case, column.name)
+            if not column.allows(value):
+                raise ValueError(f"{self.title!r}: {column.name} cannot be {value!r}")
+        matching = self.matching_rules(case)
         if not matching:
             raise NoRuleMatches(f"{self.title!r}: no rule matches {case}")
-        if len(matching) > 1 and self.hit_policy is HitPolicy.UNIQUE:
+        if len(matching) > 1 and self.hit_policy == HitPolicy.UNIQUE:
             raise SeveralRulesMatch(f"{self.title!r}: rules {matching} all match {case}")
-        return self.rules[matching[0] - 1].then
+        return matching[0]
 
-    def cases(self) -> Iterator[dict[str, Hashable]]:
-        """Every combination of input values."""
-        for values in product(*(column.values for column in self.inputs)):
-            yield {column.name: value for column, value in zip(self.inputs, values, strict=True)}
-
-    def problems(self) -> list[Problem]:
-        """Every gap, overlap and rule that never decides. An empty list means a complete table."""
-        found: list[Problem] = []
-        reached: set[int] = set()
-        for case in self.cases():
-            matching = self._matching(case)
-            if not matching:
-                found.append(Problem(ProblemKind.GAP, (), case))
-            elif len(matching) > 1 and self.hit_policy is HitPolicy.UNIQUE:
-                found.append(Problem(ProblemKind.OVERLAP, tuple(matching), case))
-            reached.update(matching if self.hit_policy is HitPolicy.UNIQUE else matching[:1])
-        never = set(range(1, len(self.rules) + 1)) - reached
-        found += [Problem(ProblemKind.UNREACHABLE, (number,), None) for number in sorted(never)]
-        return found
-
-    def disagreements(self, function: Callable[..., Output]) -> list[Disagreement[Output]]:
-        """Every case where ``function``, called with the case as keywords, answers differently.
-
-        A gap or an overlap raises, as in ``decide``: check ``problems`` first.
-        """
-        answers = ((case, self.decide(**case), function(**case)) for case in self.cases())
-        return [Disagreement(*answer) for answer in answers if answer[1] != answer[2]]
-
-    def _matching(self, case: Case) -> list[int]:
-        """The numbers of the rules that match, counted from 1."""
+    def matching_rules(self, case: Case) -> list[int]:
+        """The numbers of every rule that matches, counted from 1."""
         return [
             number
             for number, rule in enumerate(self.rules, start=1)
-            if all(case[name] == value for name, value in rule.when.items())
+            if all(is_met(condition, getattr(case, name)) for name, condition in rule.when.items())
         ]
+
+
+def _check_can_be_met(where: str, column: Column, condition: Condition) -> None:
+    for part in each_part(condition):
+        if not column.can_be_asked(part):
+            asked = words(part) if isinstance(part, Range) else repr(part)
+            raise TypeError(f"{where}: {column.name} cannot be {asked}. Use {column.accepts}")
+        if not any(is_met(part, value) for value in column.one_from_each_piece([part])):
+            raise ValueError(f"{where}: {column.name} is never {words(part)}")

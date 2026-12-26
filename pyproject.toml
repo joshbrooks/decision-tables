@@ -11,7 +11,7 @@ classifiers = ["Development Status :: 2 - Pre-Alpha", "Programming Language :: P
 dependencies = []
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff>=0.16.4", "pyright>=1.1.414"]
+dev = ["hypothesis>=6", "pyright>=1.1.414", "pytest>=8", "pytest-cov>=6", "ruff>=0.16.4"]
 
 [build-system]
 requires = ["hatchling"]
@@ -28,3 +28,17 @@ include = ["src", "tests"]
 typeCheckingMode = "strict"
 venvPath = "."
 venv = ".venv"
+# tests/wrong_uses.py marks each expected error, so one that stops being an error must fail.
+reportUnnecessaryTypeIgnoreComment = "error"
+
+[tool.pytest.ini_options]
+addopts = ["--strict-markers", "--strict-config"]
+testpaths = ["tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["decision_tables"]
+
+[tool.coverage.report]
+fail_under = 100
+show_missing = true
