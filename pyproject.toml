@@ -1,0 +1,30 @@
+[project]
+name = "decision-tables"
+version = "0.1.0"
+description = "Typed decision tables (DMN) in Python, checked against the code they describe"
+readme = "README.md"
+requires-python = ">=3.13"
+license = "MIT"
+authors = [{ name = "Josh Brooks" }]
+keywords = ["dmn", "decision-table", "business-rules"]
+classifiers = ["Development Status :: 2 - Pre-Alpha", "Programming Language :: Python :: 3.13", "Typing :: Typed"]
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.16.4", "pyright>=1.1.414"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+venvPath = "."
+venv = ".venv"
