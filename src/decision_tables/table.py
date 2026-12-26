@@ -58,8 +58,8 @@ class DecisionTable[Case, Output]:
 
     @property
     def columns(self) -> tuple[Column, ...]:
-        case: type[object] = self.case
-        return read_columns(case)
+        # mypy does not see that a class can be a key of the cache.
+        return read_columns(self.case)  # type: ignore[arg-type]
 
     def decide(self, case: Case) -> Output:
         """The output for one case.

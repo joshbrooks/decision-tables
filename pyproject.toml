@@ -30,6 +30,8 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
 [tool.pyright]
 include = ["src", "tests"]
 typeCheckingMode = "strict"
+# "type: ignore" is for mypy, and "pyright: ignore" for Pyright.
+enableTypeIgnoreComments = false
 venvPath = "."
 venv = ".venv"
 # tests/wrong_uses.py marks each expected error, so one that stops being an error must fail.
